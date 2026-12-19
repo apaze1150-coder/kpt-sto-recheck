@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script id="tailwind-config">
     try {
       tailwind.config = {
@@ -129,6 +130,11 @@
                 <span class="font-body text-body">Check STO (Scanner)</span>
                 <span id="badge-pending" class="ml-auto bg-error text-white text-[10px] px-2 py-0.5 rounded-full font-bold hidden">0</span>
             </a>
+            <a id="nav-return-cart" onclick="openReturnCartModal()" class="nav-link flex items-center h-[40px] text-on-surface-variant hover:bg-warning/10 hover:text-warning px-md transition-all duration-200 ease-in-out cursor-pointer rounded-lg">
+                <span class="material-symbols-outlined mr-md">assignment_return</span>
+                <span class="font-body text-body">ฟอร์มคืนสินค้า</span>
+                <span id="badge-return-cart" class="ml-auto bg-warning text-white text-[10px] px-2 py-0.5 rounded-full font-bold hidden">0</span>
+            </a>
         </div>
         <div class="mt-auto px-xs space-y-xs">
             <button class="w-full mb-md flex items-center justify-center gap-base bg-primary text-on-primary py-sm rounded-lg font-bold hover:brightness-110 transition-all shadow-sm" onclick="document.getElementById('excel-upload').click()">
@@ -157,6 +163,11 @@
             </div>
         </div>
         <div class="flex items-center gap-md">
+            <button id="top-return-btn" onclick="openReturnCartModal()" class="flex items-center gap-xs px-md py-2 bg-warning/10 text-warning border border-warning/30 rounded-lg font-semibold hover:bg-warning/20 transition-all">
+                <span class="material-symbols-outlined text-lg">assignment_return</span>
+                <span>ฟอร์มคืนสินค้า</span>
+                <span id="top-return-count" class="bg-warning text-white text-[11px] px-2 py-0.5 rounded-full font-bold">0</span>
+            </button>
             <button class="flex items-center gap-xs px-md py-2 bg-primary text-on-primary rounded-lg font-semibold hover:brightness-110 transition-all shadow-sm" onclick="document.getElementById('excel-upload').click()">
                 <span class="material-symbols-outlined">upload_file</span>
                 Upload Excel
@@ -226,7 +237,6 @@
                                     <h3 class="font-headline text-body-sm font-bold">Data Processing Summary</h3>
                                     <p class="text-caption text-on-surface-variant">สรุปสถิติล่าสุดของการประมวลผลข้อมูล (คำนวณตาม Filter ที่เลือก)</p>
                                 </div>
-                                <!-- CLEAN SINGLE DELIVERY DATE DISPLAY BOX -->
                                 <div class="bg-primary/10 border border-primary/20 px-md py-1.5 rounded-lg flex items-center gap-2">
                                     <span class="material-symbols-outlined text-primary text-xl">calendar_today</span>
                                     <div>
@@ -392,10 +402,10 @@
         </div>
     </main>
 
-    <!-- MODAL FOR D/O DETAILS -->
+    <!-- MODAL FOR D/O DETAILS (WITH RETURN SELECTION) -->
     <div id="detail-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-md">
-        <div class="bg-surface rounded-xl max-w-4xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-border-medium">
-            <div class="p-md border-b border-border-subtle flex justify-between items-center bg-surface-container-low">
+        <div class="bg-surface rounded-xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-border-medium">
+            <div class="p-md border-b border-border-subtle flex justify-between items-center bg-surface-container-low rounded-t-xl">
                 <div>
                     <h3 class="font-headline text-body-sm font-bold flex items-center gap-2">
                         <span class="material-symbols-outlined text-primary">description</span> 
@@ -407,23 +417,115 @@
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
+            
+            <div class="px-md py-2 bg-warning/10 border-b border-warning/20 flex items-center justify-between text-caption text-warning font-semibold">
+                <div class="flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-base">info</span>
+                    <span>ติ๊กเลือกรายการสินค้าที่ไม่พร้อมจำหน่าย ปรับจำนวนคืนและใส่หมายเหตุได้ จากนั้นกดเพิ่มลงฟอร์มคืนสินค้า หรือ Export ทันที</span>
+                </div>
+                <span id="modal-selected-count" class="font-bold">เลือกแล้ว 0 รายการ</span>
+            </div>
+
             <div class="p-md overflow-y-auto flex-1">
                 <table class="w-full text-left text-body-sm">
-                    <thead class="bg-surface-container-low border-b border-border-subtle">
+                    <thead class="bg-surface-container-low border-b border-border-subtle sticky top-0 z-10">
                         <tr>
-                            <th class="px-3 py-2 text-overline">#</th>
-                            <th class="px-3 py-2 text-overline">Article</th>
-                            <th class="px-3 py-2 text-overline">Short Text</th>
-                            <th class="px-3 py-2 text-overline text-right">Sale Price</th>
-                            <th class="px-3 py-2 text-overline text-right">Receipt Qty</th>
+                            <th class="px-2 py-2 text-center w-10">
+                                <input type="checkbox" id="modal-select-all" onchange="toggleSelectAllModal(this.checked)" class="w-4 h-4 text-warning border-border-medium rounded focus:ring-warning cursor-pointer" title="เลือกทั้งหมด">
+                            </th>
+                            <th class="px-2 py-2 text-overline">#</th>
+                            <th class="px-2 py-2 text-overline">Article</th>
+                            <th class="px-2 py-2 text-overline">Short Text</th>
+                            <th class="px-2 py-2 text-overline text-right">Sale Price</th>
+                            <th class="px-2 py-2 text-overline text-right">Receipt Qty</th>
+                            <th class="px-2 py-2 text-overline text-center w-24">จำนวนคืน</th>
+                            <th class="px-2 py-2 text-overline w-48">หมายเหตุ (Remark)</th>
                         </tr>
                     </thead>
                     <tbody id="modal-table-body" class="divide-y divide-border-subtle font-code">
                     </tbody>
                 </table>
             </div>
-            <div class="p-md border-t border-border-subtle flex justify-end">
-                <button onclick="closeModal()" class="px-md py-2 bg-surface-container text-on-surface font-semibold rounded-lg hover:bg-surface-container-high">ปิดหน้าต่าง</button>
+            <div class="p-md border-t border-border-subtle flex flex-wrap justify-between items-center gap-sm bg-surface-container-low/50 rounded-b-xl">
+                <div class="flex items-center gap-sm">
+                    <button onclick="addSelectedToReturnCart()" class="px-md py-2 bg-warning text-white font-semibold rounded-lg hover:brightness-110 transition-all flex items-center gap-1.5 text-body-sm shadow-sm">
+                        <span class="material-symbols-outlined text-lg">add_shopping_cart</span>
+                        เพิ่มลงรายการคืน (สะสมหลาย D/O)
+                    </button>
+                    <button onclick="exportCurrentDOModalToExcel()" class="px-md py-2 bg-success text-white font-semibold rounded-lg hover:brightness-110 transition-all flex items-center gap-1.5 text-body-sm shadow-sm">
+                        <span class="material-symbols-outlined text-lg">download</span>
+                        Export ฟอร์มคืน (เฉพาะ D/O นี้)
+                    </button>
+                </div>
+                <button onclick="closeModal()" class="px-md py-2 bg-surface-container text-on-surface font-semibold rounded-lg hover:bg-surface-container-high text-body-sm">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FOR RETURN CART (MULTI-D/O EXPORT TO FORM FM-SOG-06) -->
+    <div id="return-cart-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-md">
+        <div class="bg-surface rounded-xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-border-medium">
+            <div class="p-md border-b border-border-subtle flex justify-between items-center bg-warning/10 rounded-t-xl">
+                <div>
+                    <h3 class="font-headline text-body-sm font-bold flex items-center gap-2 text-on-surface">
+                        <span class="material-symbols-outlined text-warning">assignment_return</span> 
+                        รายการเตรียม Export แบบขอคืนสินค้า (FM-SOG-06 Rev.1)
+                    </h3>
+                    <p class="text-caption text-on-surface-variant" id="cart-sub-info">แยก Sheet อัตโนมัติตามหมายเลข D/O (1 D/O = 1 Sheet)</p>
+                </div>
+                <button onclick="closeReturnCartModal()" class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+
+            <!-- Form Header Metadata Inputs -->
+            <div class="p-md bg-surface-container-low border-b border-border-subtle grid grid-cols-1 md:grid-cols-5 gap-md">
+                <div>
+                    <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">SHOP / SECTION</label>
+                    <input type="text" id="form-shop-section" value="TE6/TP" class="w-full bg-surface border border-border-medium rounded-lg px-3 py-1.5 text-body-sm font-medium focus:ring-2 focus:ring-primary/20 outline-none" placeholder="เช่น TE6/TP">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">REQUESTED BY (ผู้ขอคืน)</label>
+                    <input type="text" id="form-requested-by" value="" class="w-full bg-surface border border-border-medium rounded-lg px-3 py-1.5 text-body-sm font-medium focus:ring-2 focus:ring-primary/20 outline-none" placeholder="ระบุชื่อผู้ขอคืนสินค้า">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">ประเภทการคืน</label>
+                    <select id="form-return-type" class="w-full bg-surface border border-border-medium rounded-lg px-3 py-1.5 text-body-sm font-medium focus:ring-2 focus:ring-primary/20 outline-none">
+                        <option value="RETURN">RETURN (คืนสินค้า)</option>
+                        <option value="DAMAGE">DAMAGE (สินค้าชำรุด)</option>
+                        <option value="REPAIR">REPAIR (ส่งซ่อม)</option>
+                        <option value="REPLACE">REPLACE (เปลี่ยนสินค้า)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">รอบการทำงาน</label>
+                    <select id="form-shift" class="w-full bg-surface border border-border-medium rounded-lg px-3 py-1.5 text-body-sm font-medium focus:ring-2 focus:ring-primary/20 outline-none">
+                        <option value="A">รอบ A</option>
+                        <option value="B">รอบ B</option>
+                        <option value="C" selected>รอบ C</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">วันที่คืนสินค้า</label>
+                    <input type="text" id="form-return-date" class="w-full bg-surface border border-border-medium rounded-lg px-3 py-1.5 text-body-sm font-code font-medium focus:ring-2 focus:ring-primary/20 outline-none">
+                </div>
+            </div>
+
+            <div class="p-md overflow-y-auto flex-1 space-y-md" id="return-cart-body">
+                <!-- Dynamic grouped D/O cards -->
+            </div>
+
+            <div class="p-md border-t border-border-subtle flex justify-between items-center bg-surface-container-low/50 rounded-b-xl">
+                <button onclick="clearReturnCart()" class="px-md py-2 text-error hover:bg-error/10 font-semibold rounded-lg transition-all text-body-sm flex items-center gap-1">
+                    <span class="material-symbols-outlined text-lg">delete_sweep</span> ล้างรายการทั้งหมด
+                </button>
+                <div class="flex gap-sm">
+                    <button onclick="closeReturnCartModal()" class="px-md py-2 bg-surface-container text-on-surface font-semibold rounded-lg hover:bg-surface-container-high text-body-sm">ปิดหน้าต่าง</button>
+                    <button onclick="exportReturnCartToExcel()" class="px-lg py-2 bg-success text-white font-bold rounded-lg hover:brightness-110 transition-all shadow-sm flex items-center gap-1.5 text-body-sm">
+                        <span class="material-symbols-outlined text-lg">file_download</span>
+                        Export Excel ฟอร์มคืนสินค้า (แยก Sheet ตาม D/O)
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -433,23 +535,40 @@
         let rawRows = [];
         let checkedDOs = new Set();
         let detectedDeliveryDates = new Set();
+        let currentModalDO = null;
+
+        // Return Cart: { [doNum]: { doNum, site, supplySite, sto, category, deliveryDate, items: [ { key, article, shortText, qty, remark, batch } ] } }
+        let returnCart = {};
 
         let colMap = {
+            sto: 0,
+            ld: 1,
             do: 2,
-            site: 7,
             article: 5,
             salePrice: 6,
+            site: 7,
+            supplySite: 8,
             shortText: 11,
             qtyOrder: 15,
             pendingGR: 20,
             receiptQty: 22,
-            deliveryDate: 23
+            deliveryDate: 23,
+            batch: 35
         };
 
         const fileInput = document.getElementById('excel-upload');
         const tableBody = document.getElementById('table-body');
         const emptyState = document.getElementById('empty-state');
         const statsDisplay = document.getElementById('table-stats');
+
+        // Set default return date to today DD.MM.YYYY
+        (function initReturnDate() {
+            const now = new Date();
+            const dd = String(now.getDate()).padStart(2, '0');
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const yyyy = now.getFullYear();
+            document.getElementById('form-return-date').value = `${dd}.${mm}.${yyyy}`;
+        })();
 
         function switchTab(tab) {
             const dashView = document.getElementById('view-dashboard');
@@ -471,7 +590,6 @@
             }
         }
 
-        // Standardized Date Parser returning DD/MM/YYYY
         function formatDateVal(val) {
             if (!val) return '';
             let d = null;
@@ -484,21 +602,27 @@
                 let str = val.trim().split('T')[0].split(' ')[0];
                 if (str.includes('/')) {
                     let parts = str.split('/');
-                    if (parts[0].length === 4) { // YYYY/MM/DD
+                    if (parts[0].length === 4) {
                         d = new Date(parts[0], parts[1] - 1, parts[2]);
-                    } else if (parts[2]) { // MM/DD/YYYY or DD/MM/YYYY
+                    } else if (parts[2]) {
                         let yr = parts[2].length === 2 ? '20' + parts[2] : parts[2];
                         let p0 = parseInt(parts[0], 10);
                         let p1 = parseInt(parts[1], 10);
-                        if (p0 > 12) { // DD/MM/YYYY
+                        if (p0 > 12) {
                             d = new Date(yr, p1 - 1, p0);
-                        } else { // MM/DD/YYYY
+                        } else {
                             d = new Date(yr, p0 - 1, p1);
                         }
                     }
-                } else if (str.includes('-')) { // YYYY-MM-DD
+                } else if (str.includes('-')) {
                     let parts = str.split('-');
                     d = new Date(parts[0], parts[1] - 1, parts[2]);
+                } else if (str.includes('.')) {
+                    let parts = str.split('.');
+                    if (parts.length === 3) {
+                        let yr = parts[2].length === 2 ? '20' + parts[2] : parts[2];
+                        d = new Date(yr, parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
+                    }
                 }
             }
 
@@ -545,8 +669,11 @@
                     const header = rawRows[headerRowIdx];
                     for (let i = 0; i < header.length; i++) {
                         let cName = String(header[i] || '').trim();
+                        if (cName === 'STO') colMap.sto = i;
+                        if (cName === 'LD') colMap.ld = i;
                         if (cName === 'D/O') colMap.do = i;
                         if (cName === 'Site') colMap.site = i;
+                        if (cName.includes('Supply. Site') || cName === 'Supply Site') colMap.supplySite = i;
                         if (cName === 'Article') colMap.article = i;
                         if (cName === 'Sale Price') colMap.salePrice = i;
                         if (cName === 'Short Text') colMap.shortText = i;
@@ -554,6 +681,7 @@
                         if (cName.includes('Pending GR')) colMap.pendingGR = i;
                         if (cName.includes('Receipt Qty')) colMap.receiptQty = i;
                         if (cName.includes('Delivery Date')) colMap.deliveryDate = i;
+                        if (cName === 'Batch') colMap.batch = i;
                     }
 
                     globalSummary = {};
@@ -568,6 +696,10 @@
                         if (!doNum || doNum === 'undefined' || doNum.toLowerCase() === 'd/o') continue;
 
                         let site = row[colMap.site] ? String(row[colMap.site]).trim() : '-';
+                        let supplySite = row[colMap.supplySite] ? String(row[colMap.supplySite]).trim() : '3111';
+                        let sto = row[colMap.sto] ? String(row[colMap.sto]).trim() : '';
+                        let ld = row[colMap.ld] ? String(row[colMap.ld]).trim() : '';
+
                         let qty = parseFloat(String(row[colMap.qtyOrder] || '0').replace(/,/g, '')) || 0;
                         let pending = parseFloat(String(row[colMap.pendingGR] || '0').replace(/,/g, '')) || 0;
                         let receipt = parseFloat(String(row[colMap.receiptQty] || '0').replace(/,/g, '')) || 0;
@@ -582,6 +714,9 @@
                             globalSummary[doNum] = {
                                 doNum: doNum,
                                 site: site,
+                                supplySite: supplySite,
+                                sto: sto,
+                                category: ld,
                                 count: 0,
                                 qty: 0,
                                 pending: 0,
@@ -598,9 +733,7 @@
                         globalSummary[doNum].items.push(row);
                     }
 
-                    // SINGLE CLEAN UNIQUE DELIVERY DATE DISPLAY
                     const dateArr = Array.from(detectedDeliveryDates).filter(Boolean);
-                    // Take the first clean unique date string to ensure ONLY 1 date is shown!
                     const displayDateStr = dateArr.length > 0 ? dateArr[0] : 'ไม่ระบุวันที่';
                     document.getElementById('summary-delivery-date').innerText = displayDateStr;
 
@@ -656,6 +789,7 @@
                 tr.className = "hover:bg-surface-container-low transition-colors group table-row-item";
 
                 let isChecked = checkedDOs.has(item.doNum);
+                let inCartCount = returnCart[item.doNum] ? returnCart[item.doNum].items.length : 0;
 
                 let statusColor = "bg-warning/10 text-warning";
                 let statusText = "Partial";
@@ -685,8 +819,9 @@
                         </span>
                     </td>
                     <td class="px-md py-4 text-center">
-                        <button onclick="openDetailModal('${item.doNum}')" class="p-1 text-primary hover:bg-primary/10 rounded-full transition-colors" title="ดูรายการสินค้า">
+                        <button onclick="openDetailModal('${item.doNum}')" class="relative p-1.5 text-primary hover:bg-primary/10 rounded-full transition-colors" title="ดูรายการสินค้า / เลือกคืนสินค้า">
                             <span class="material-symbols-outlined text-lg">visibility</span>
+                            ${inCartCount > 0 ? `<span class="absolute -top-1 -right-1 bg-warning text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center font-bold">${inCartCount}</span>` : ''}
                         </button>
                     </td>
                 `;
@@ -781,6 +916,7 @@
                 if (!matchSearch || !matchSite) return;
 
                 const isChecked = checkedDOs.has(doNum);
+                let inCartCount = returnCart[doNum] ? returnCart[doNum].items.length : 0;
 
                 if (isChecked) receivedCount++; else missingCount++;
 
@@ -803,8 +939,9 @@
                     <td class="px-md py-3 text-center font-medium">${item.count} รายการ</td>
                     <td class="px-md py-3 text-right font-code font-bold text-success">${item.receipt.toLocaleString()}</td>
                     <td class="px-md py-3 text-center">
-                        <button onclick="openDetailModal('${item.doNum}')" class="px-3 py-1 bg-surface border border-border-medium rounded hover:bg-surface-container font-caption font-bold text-primary flex items-center gap-1 mx-auto">
+                        <button onclick="openDetailModal('${item.doNum}')" class="relative px-3 py-1 bg-surface border border-border-medium rounded hover:bg-surface-container font-caption font-bold text-primary flex items-center gap-1 mx-auto">
                             <span class="material-symbols-outlined text-sm">visibility</span> ดูสินค้า
+                            ${inCartCount > 0 ? `<span class="ml-1 bg-warning text-white text-[10px] px-1.5 rounded-full">${inCartCount}</span>` : ''}
                         </button>
                     </td>
                 `;
@@ -833,39 +970,528 @@
             }
         }
 
-        // --- MODAL DETAILS ---
+        // --- MODAL DETAILS & RETURN ITEM SELECTION ---
         function openDetailModal(doNum) {
             const item = globalSummary[doNum];
             if (!item) return;
 
+            currentModalDO = doNum;
             document.getElementById('modal-do-num').innerText = doNum;
             document.getElementById('modal-sub-info').innerText = `Site: ${item.site} | Delivery Date: ${item.deliveryDate || '-'} | ทั้งหมด ${item.count} รายการ`;
+            document.getElementById('modal-select-all').checked = false;
 
+            const existingCartItems = returnCart[doNum] ? returnCart[doNum].items : [];
             const tbody = document.getElementById('modal-table-body');
             tbody.innerHTML = '';
 
             item.items.forEach((row, index) => {
-                const article = row[colMap.article] || '-';
-                const shortText = row[colMap.shortText] || '-';
+                const article = String(row[colMap.article] || '-').trim();
+                const shortText = String(row[colMap.shortText] || '-').trim();
                 const salePriceRaw = parseFloat(String(row[colMap.salePrice] || '0').replace(/,/g, '')) || 0;
                 const receiptQtyRaw = parseFloat(String(row[colMap.receiptQty] || '0').replace(/,/g, '')) || 0;
+                const batchVal = row[colMap.batch] ? String(row[colMap.batch]).trim() : '';
 
-                tbody.innerHTML += `
-                    <tr class="hover:bg-surface-container-low transition-colors">
-                        <td class="px-3 py-3 font-code text-caption">${index + 1}</td>
-                        <td class="px-3 py-3 text-primary font-bold">${article}</td>
-                        <td class="px-3 py-3 text-on-surface font-body font-medium">${shortText}</td>
-                        <td class="px-3 py-3 text-right text-on-surface font-semibold">${salePriceRaw.toLocaleString()}</td>
-                        <td class="px-3 py-3 text-right text-success font-bold">${receiptQtyRaw.toLocaleString()}</td>
-                    </tr>
+                const itemKey = `${doNum}_${index}`;
+                const savedItem = existingCartItems.find(x => x.key === itemKey);
+                const isSelected = !!savedItem;
+                const defaultQty = savedItem ? savedItem.qty : (receiptQtyRaw > 0 ? receiptQtyRaw : 1);
+                const defaultRemark = savedItem ? savedItem.remark : '';
+
+                const tr = document.createElement('tr');
+                tr.className = isSelected ? "bg-warning/10 transition-colors" : "hover:bg-surface-container-low transition-colors";
+                tr.id = `modal-row-${index}`;
+                tr.innerHTML = `
+                    <td class="px-2 py-2.5 text-center">
+                        <input type="checkbox" class="modal-item-chk w-4 h-4 text-warning border-border-medium rounded focus:ring-warning cursor-pointer"
+                            data-index="${index}"
+                            data-key="${itemKey}"
+                            data-article="${escapeHtml(article)}"
+                            data-shorttext="${escapeHtml(shortText)}"
+                            data-batch="${escapeHtml(batchVal)}"
+                            ${isSelected ? 'checked' : ''}
+                            onchange="onModalItemToggle(${index})">
+                    </td>
+                    <td class="px-2 py-2.5 font-code text-caption">${index + 1}</td>
+                    <td class="px-2 py-2.5 text-primary font-bold">${escapeHtml(article)}</td>
+                    <td class="px-2 py-2.5 text-on-surface font-body font-medium">${escapeHtml(shortText)}</td>
+                    <td class="px-2 py-2.5 text-right text-on-surface font-semibold">${salePriceRaw.toLocaleString()}</td>
+                    <td class="px-2 py-2.5 text-right text-success font-bold">${receiptQtyRaw.toLocaleString()}</td>
+                    <td class="px-2 py-2.5 text-center">
+                        <input type="number" min="1" id="modal-qty-${index}" value="${defaultQty}" class="w-16 text-center bg-surface border border-border-medium rounded px-1.5 py-1 text-body-sm font-code font-bold focus:ring-2 focus:ring-warning/30 outline-none">
+                    </td>
+                    <td class="px-2 py-2.5">
+                        <input type="text" id="modal-remark-${index}" value="${escapeHtml(defaultRemark)}" placeholder="เช่น ชำรุด / ไม่พร้อมจำหน่าย" class="w-full bg-surface border border-border-medium rounded px-2 py-1 text-caption font-body focus:ring-2 focus:ring-warning/30 outline-none">
+                    </td>
                 `;
+                tbody.appendChild(tr);
             });
 
+            updateModalSelectedCount();
             document.getElementById('detail-modal').classList.remove('hidden');
+        }
+
+        function escapeHtml(text) {
+            return String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function onModalItemToggle(index) {
+            const tr = document.getElementById(`modal-row-${index}`);
+            const chk = tr.querySelector('.modal-item-chk');
+            if (chk.checked) {
+                tr.classList.add('bg-warning/10');
+                tr.classList.remove('hover:bg-surface-container-low');
+            } else {
+                tr.classList.remove('bg-warning/10');
+                tr.classList.add('hover:bg-surface-container-low');
+            }
+            updateModalSelectedCount();
+        }
+
+        function toggleSelectAllModal(checked) {
+            const checkboxes = document.querySelectorAll('.modal-item-chk');
+            checkboxes.forEach(chk => {
+                chk.checked = checked;
+                onModalItemToggle(chk.getAttribute('data-index'));
+            });
+            updateModalSelectedCount();
+        }
+
+        function updateModalSelectedCount() {
+            const count = document.querySelectorAll('.modal-item-chk:checked').length;
+            document.getElementById('modal-selected-count').innerText = `เลือกแล้ว ${count} รายการ`;
+        }
+
+        function collectSelectedItemsFromModal() {
+            const selected = [];
+            const checkboxes = document.querySelectorAll('.modal-item-chk:checked');
+            checkboxes.forEach(chk => {
+                const idx = chk.getAttribute('data-index');
+                const qtyVal = parseFloat(document.getElementById(`modal-qty-${idx}`).value) || 1;
+                const remarkVal = document.getElementById(`modal-remark-${idx}`).value.trim();
+                selected.push({
+                    key: chk.getAttribute('data-key'),
+                    article: chk.getAttribute('data-article'),
+                    shortText: chk.getAttribute('data-shorttext'),
+                    batch: chk.getAttribute('data-batch'),
+                    qty: qtyVal,
+                    remark: remarkVal
+                });
+            });
+            return selected;
+        }
+
+        function addSelectedToReturnCart() {
+            if (!currentModalDO) return;
+            const selected = collectSelectedItemsFromModal();
+            if (selected.length === 0) {
+                delete returnCart[currentModalDO];
+                updateReturnCartBadges();
+                renderTable();
+                renderCheckTable();
+                alert("นำรายการของ D/O นี้ออกจากตะกร้าคืนสินค้าแล้ว");
+                return;
+            }
+
+            const doInfo = globalSummary[currentModalDO];
+            returnCart[currentModalDO] = {
+                doNum: currentModalDO,
+                site: doInfo.site,
+                supplySite: doInfo.supplySite || '3111',
+                sto: doInfo.sto || '',
+                category: doInfo.category || '',
+                deliveryDate: doInfo.deliveryDate || '',
+                items: selected
+            };
+
+            updateReturnCartBadges();
+            renderTable();
+            renderCheckTable();
+            closeModal();
+        }
+
+        async function exportCurrentDOModalToExcel() {
+            if (!currentModalDO) return;
+            const selected = collectSelectedItemsFromModal();
+            if (selected.length === 0) {
+                alert("กรุณาติ๊กเลือกรายการสินค้าอย่างน้อย 1 รายการก่อน Export");
+                return;
+            }
+            const doInfo = globalSummary[currentModalDO];
+            const tempMap = {};
+            tempMap[currentModalDO] = {
+                doNum: currentModalDO,
+                site: doInfo.site,
+                supplySite: doInfo.supplySite || '3111',
+                sto: doInfo.sto || '',
+                category: doInfo.category || '',
+                deliveryDate: doInfo.deliveryDate || '',
+                items: selected
+            };
+            await generateReturnExcelWorkbook(tempMap, `RETURN_DO_${currentModalDO}.xlsx`);
+        }
+
+        function updateReturnCartBadges() {
+            const doKeys = Object.keys(returnCart);
+            let totalItems = 0;
+            doKeys.forEach(k => totalItems += returnCart[k].items.length);
+
+            document.getElementById('top-return-count').innerText = `${totalItems} (${doKeys.length} D/O)`;
+            const sideBadge = document.getElementById('badge-return-cart');
+            if (totalItems > 0) {
+                sideBadge.innerText = `${totalItems}`;
+                sideBadge.classList.remove('hidden');
+            } else {
+                sideBadge.classList.add('hidden');
+            }
+        }
+
+        function openReturnCartModal() {
+            renderReturnCartBody();
+            document.getElementById('return-cart-modal').classList.remove('hidden');
+        }
+
+        function closeReturnCartModal() {
+            document.getElementById('return-cart-modal').classList.add('hidden');
+        }
+
+        function renderReturnCartBody() {
+            const container = document.getElementById('return-cart-body');
+            const doKeys = Object.keys(returnCart);
+
+            if (doKeys.length === 0) {
+                container.innerHTML = `
+                    <div class="py-xxl text-center text-on-surface-variant opacity-60 flex flex-col items-center gap-sm">
+                        <span class="material-symbols-outlined text-5xl">assignment_return</span>
+                        <p class="font-body text-body-sm">ยังไม่มีรายการสินค้าที่เลือกคืน</p>
+                        <p class="text-caption">กดปุ่ม "ดูสินค้า" ในตาราง D/O แล้วติ๊กเลือกรายการที่ไม่พร้อมจำหน่ายเพื่อเพิ่มเข้ามาที่นี่</p>
+                    </div>
+                `;
+                document.getElementById('cart-sub-info').innerText = "ยังไม่มีรายการ (1 D/O = 1 Sheet ในไฟล์ Excel)";
+                return;
+            }
+
+            let totalItems = 0;
+            doKeys.forEach(k => totalItems += returnCart[k].items.length);
+            document.getElementById('cart-sub-info').innerText = `พร้อมสร้างไฟล์ Excel จำนวน ${doKeys.length} Sheet (รวม ${totalItems} รายการสินค้า)`;
+
+            container.innerHTML = '';
+            doKeys.forEach((doNum, sIdx) => {
+                const group = returnCart[doNum];
+                let rowsHtml = group.items.map((it, idx) => `
+                    <tr class="border-b border-border-subtle last:border-0">
+                        <td class="px-3 py-2 text-caption font-code">${idx + 1}</td>
+                        <td class="px-3 py-2 font-code font-bold text-primary">${escapeHtml(it.article)}</td>
+                        <td class="px-3 py-2 text-body-sm">${escapeHtml(it.shortText)}</td>
+                        <td class="px-3 py-2 text-right font-code font-bold text-warning">${it.qty}</td>
+                        <td class="px-3 py-2 text-caption text-on-surface-variant">${escapeHtml(it.remark || '-')}</td>
+                        <td class="px-3 py-2 text-center">
+                            <button onclick="removeCartItem('${doNum}', '${it.key}')" class="text-error hover:bg-error/10 p-1 rounded" title="ลบรายการนี้">
+                                <span class="material-symbols-outlined text-base">delete</span>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+
+                container.innerHTML += `
+                    <div class="border border-border-medium rounded-xl overflow-hidden bg-surface shadow-sm">
+                        <div class="px-md py-2.5 bg-surface-container-low border-b border-border-subtle flex justify-between items-center">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 bg-primary text-white text-[11px] font-bold rounded font-code">Sheet ${sIdx + 1}: ${doNum}</span>
+                                <span class="text-caption font-semibold text-on-surface-variant">Site: ${group.site} | ${group.items.length} รายการ</span>
+                            </div>
+                            <button onclick="removeCartDO('${doNum}')" class="text-caption font-bold text-error hover:underline">ลบทั้ง D/O</button>
+                        </div>
+                        <table class="w-full text-left">
+                            <thead class="bg-surface-container-low/50 text-[11px] text-on-surface-variant uppercase border-b border-border-subtle">
+                                <tr>
+                                    <th class="px-3 py-1.5">#</th>
+                                    <th class="px-3 py-1.5">Article</th>
+                                    <th class="px-3 py-1.5">Description</th>
+                                    <th class="px-3 py-1.5 text-right">Qty</th>
+                                    <th class="px-3 py-1.5">Remark</th>
+                                    <th class="px-3 py-1.5 text-center w-12">ลบ</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>
+                `;
+            });
+        }
+
+        function removeCartItem(doNum, key) {
+            if (!returnCart[doNum]) return;
+            returnCart[doNum].items = returnCart[doNum].items.filter(x => x.key !== key);
+            if (returnCart[doNum].items.length === 0) {
+                delete returnCart[doNum];
+            }
+            updateReturnCartBadges();
+            renderReturnCartBody();
+            renderTable();
+            renderCheckTable();
+        }
+
+        function removeCartDO(doNum) {
+            delete returnCart[doNum];
+            updateReturnCartBadges();
+            renderReturnCartBody();
+            renderTable();
+            renderCheckTable();
+        }
+
+        function clearReturnCart() {
+            if (Object.keys(returnCart).length === 0) return;
+            if (!confirm("ต้องการล้างรายการคืนสินค้าทั้งหมดใช่หรือไม่?")) return;
+            returnCart = {};
+            updateReturnCartBadges();
+            renderReturnCartBody();
+            renderTable();
+            renderCheckTable();
+        }
+
+        async function exportReturnCartToExcel() {
+            const doKeys = Object.keys(returnCart);
+            if (doKeys.length === 0) {
+                alert("ยังไม่มีรายการสินค้าในตะกร้าคืนสินค้า");
+                return;
+            }
+            const dateStr = (document.getElementById('form-return-date').value || '').replace(/[^0-9]/g, '');
+            const fileName = `FROM_RETURN_${dateStr || 'EXPORT'}.xlsx`;
+            await generateReturnExcelWorkbook(returnCart, fileName);
+        }
+
+        // --- FM-SOG-06 Rev.1 EXPORT: เติมข้อมูลลงในแม่แบบจากไฟล์จริง (1 D/O = 1 Sheet) ---
+        // แม่แบบเก็บฟอนต์ เส้นขอบ ความกว้างคอลัมน์ ความสูงแถว ขอบกระดาษ และ checkbox ของไฟล์ต้นฉบับไว้ครบ
+        const RETURN_TEMPLATE_B64 = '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';
+        const FORM_LINES = 14;   // จำนวนรายการต่อ 1 หน้า
+        const FORM_HEIGHT = 27;  // จำนวนแถวของฟอร์ม 1 หน้า (รวมหัวฟอร์มและลายเซ็น)
+
+        // ตำแหน่ง checkbox: แถวในฟอร์ม, คอลัมน์ (A=0), ระยะจากขอบซ้ายคอลัมน์ (EMU, 12700 = 1pt)
+        // ทุกตัวขนาดเท่ากันและเยื้องแนวตั้งเท่ากัน จึงตรงแนวกันทั้งแถวและคอลัมน์
+        const BOX_WIDTH = 198120, BOX_DROP = 25400, BOX_INDENT = 53340;
+        const FORM_CHECKBOXES = [
+            { row: 4, col: 0, x: 152400, on: () => false },                          // เบิกสินค้าจากคลัง
+            { row: 4, col: 5, x: 30480,  on: f => f.shift === 'A' },
+            { row: 4, col: 5, x: 487680, on: f => f.shift === 'B' },
+            { row: 4, col: 5, x: 937260, on: f => f.shift === 'C' },
+            { row: 5, col: 0, x: 152400, on: () => true },                           // คืนสินค้ากลับคลัง
+            { row: 6, col: 1, x: BOX_INDENT, on: f => f.returnType === 'DAMAGE' },
+            { row: 6, col: 2, x: BOX_INDENT, on: () => false },                      // SMM
+            { row: 6, col: 3, x: BOX_INDENT, on: f => f.returnType === 'REPAIR' },
+            { row: 6, col: 4, x: BOX_INDENT, on: f => f.returnType === 'RETURN' },
+            { row: 7, col: 1, x: BOX_INDENT, on: f => f.returnType === 'REPLACE' },
+            { row: 7, col: 2, x: BOX_INDENT, on: () => false },                      // MEMO
+            { row: 7, col: 3, x: BOX_INDENT, on: () => true }                        // OTHER NO. DO.xxx
+        ];
+        const FORM_COL_PT = [0, 76.2, 159, 256.2, 366, 438];                         // ขอบซ้ายคอลัมน์ A-F
+        const FORM_ROW_PT = { 4: 88.2, 5: 111.6, 6: 135, 7: 158.4 };                 // ขอบบนแถว 4-7
+        const FORM_PAGE_PT = 628.2;
+
+        function xmlText(v) {
+            return String(v === null || v === undefined ? '' : v)
+                .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function xmlCell(ref, style, value) {
+            if (value === null || value === undefined || value === '') return `<c r="${ref}" s="${style}"/>`;
+            if (typeof value === 'number') return `<c r="${ref}" s="${style}"><v>${value}</v></c>`;
+            return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`;
+        }
+
+        // เลขล้วนเก็บเป็นตัวเลขเหมือนต้นฉบับ ส่วนรหัสที่ขึ้นต้นด้วย 0 หรือยาวเกิน 11 หลักเก็บเป็นข้อความ
+        function codeValue(v) {
+            const s = String(v === null || v === undefined ? '' : v).trim();
+            return /^[1-9]\d{0,10}$/.test(s) ? Number(s) : s;
+        }
+
+        // DD.MM.YYYY หรือ DD/MM/YYYY -> เลขวันที่ของ Excel (ถ้าอ่านไม่ได้ให้ใส่เป็นข้อความตามที่พิมพ์)
+        function excelDateValue(text) {
+            const m = String(text).trim().match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
+            if (m) {
+                const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+                const t = new Date(Date.UTC(y, mo - 1, d));
+                if (y < 2400 && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d) return t.getTime() / 86400000 + 25569;
+            }
+            return String(text).replace(/\./g, '/');
+        }
+
+        function fillTokens(tpl, values) {
+            return tpl.replace(/\{\{([A-Z]+)\}\}/g, (all, key) => key in values ? values[key] : all);
+        }
+
+        // ฟอร์มเต็ม 1 หน้า (14 รายการ) วางต่อกันใน Sheet เดียวกัน คั่นด้วยการขึ้นหน้าใหม่
+        function buildFormPage(headTpl, page, group, form) {
+            const base = page * FORM_HEIGHT;
+            const first = base + 10, total = base + 24, sig1 = base + 26, sig2 = base + 27;
+            const items = group.items.slice(page * FORM_LINES, (page + 1) * FORM_LINES);
+            const ht = 'ht="23.4" customHeight="1"';
+            const merges = [`A${base + 1}:F${base + 1}`, `B${base + 5}:C${base + 5}`, `C${base + 9}:D${base + 9}`];
+            let sumQty = 0;
+
+            let rows = fillTokens(headTpl, {
+                SHOP: xmlText(form.shopSection), SITE: xmlText(group.site), CAT: xmlText(group.category),
+                SUPPLY: xmlText(group.supplySite || '3111'), RDATE: xmlText(form.returnDate), DO: xmlText(group.doNum)
+            }).replace(/\{\{A2:(\d+)\}\}/, (_, s) => xmlCell('A2', s, excelDateValue(form.returnDate)))
+              .replace(/<row r="(\d+)"/g, (_, r) => `<row r="${Number(r) + base}"`)
+              .replace(/<c r="([A-Z]+)(\d+)"/g, (_, c, r) => `<c r="${c}${Number(r) + base}"`);
+
+            for (let i = 0; i < FORM_LINES; i++) {
+                const r = first + i, it = items[i], top = i === 0;
+                const qty = it ? (Number(it.qty) || 0) : null;
+                if (it) sumQty += qty;
+                const batch = it ? codeValue(it.batch) : '';
+                rows += `<row r="${r}" ${ht}>`
+                    + xmlCell(`A${r}`, i % 2 ? 13 : 14, i + 1)
+                    + xmlCell(`B${r}`, top ? 15 : 12, it ? codeValue(it.article) : '')
+                    + xmlCell(`C${r}`, top ? 38 : 52, it ? it.shortText : '')
+                    + xmlCell(`D${r}`, top ? 39 : 53, '')
+                    + xmlCell(`E${r}`, top ? 45 : 11, qty)
+                    + xmlCell(`F${r}`, 40, it ? it.remark : '')
+                    + xmlCell(`G${r}`, batch === '' ? 6 : 36, batch)
+                    + '</row>';
+                merges.push(`C${r}:D${r}`);
+            }
+
+            rows += `<row r="${total}" ${ht}>` + xmlCell(`A${total}`, 58, 'TOTAL') + xmlCell(`B${total}`, 59, '')
+                + xmlCell(`C${total}`, 59, '') + xmlCell(`D${total}`, 60, '')
+                + `<c r="E${total}" s="9"><f>SUM(E${first}:E${total - 1})</f><v>${sumQty}</v></c>`
+                + xmlCell(`F${total}`, 8, '') + xmlCell(`G${total}`, 6, '') + '</row>';
+            rows += `<row r="${total + 1}" ht="13.2" customHeight="1"/>`;
+            rows += `<row r="${sig1}" ${ht}>` + xmlCell(`C${sig1}`, 4, 'REQUESTED BY')
+                + xmlCell(`D${sig1}`, 6, form.requestedBy ? `...........${form.requestedBy}...................` : '.......................................')
+                + xmlCell(`E${sig1}`, 56, '(SUP.-DFR/ DUTY MANAGER-SHOP/ SCI)') + xmlCell(`F${sig1}`, 56, '') + '</row>';
+            rows += `<row r="${sig2}" ${ht}>` + xmlCell(`C${sig2}`, 4, 'STO. / RESER.No.')
+                + xmlCell(`D${sig2}`, 34, '')   // เว้นว่างไว้กรอกเอง
+                + xmlCell(`E${sig2}`, 57, 'SHOP ADMIN') + xmlCell(`F${sig2}`, 57, '') + '</row>';
+            merges.push(`A${total}:D${total}`, `E${sig1}:F${sig1}`, `E${sig2}:F${sig2}`);
+            return { rows, merges };
+        }
+
+        function buildReturnSheet(tpl, n, group, form) {
+            const pages = Math.max(1, Math.ceil(group.items.length / FORM_LINES));
+            const lastRow = pages * FORM_HEIGHT;
+            const checked = [];
+            let rows = '', merges = [], controls = '', anchors = '', shapes = '', breaks = '';
+
+            for (let page = 0; page < pages; page++) {
+                const body = buildFormPage(tpl.head, page, group, form);
+                rows += body.rows;
+                merges = merges.concat(body.merges);
+                if (page > 0) breaks += `<brk id="${page * FORM_HEIGHT}" max="16383" man="1"/>`;
+
+                FORM_CHECKBOXES.forEach(box => {
+                    const no = checked.length + 1, on = box.on(form);
+                    const rowIdx = page * FORM_HEIGHT + box.row - 1;   // นับจาก 0
+                    checked.push(on);
+                    const px = emu => Math.round(emu / 9525);
+                    const values = {
+                        ID: n * 1024 + no, NO: no, RID: `rId${no + 3}`,
+                        COL: box.col, XF: box.x, XT: box.x + BOX_WIDTH, ROWF: rowIdx, ROWT: rowIdx + 1, Y: BOX_DROP,
+                        ML: (FORM_COL_PT[box.col] + box.x / 12700).toFixed(1),
+                        MT: (page * FORM_PAGE_PT + FORM_ROW_PT[box.row] + BOX_DROP / 12700).toFixed(1),
+                        VA: [box.col, px(box.x), rowIdx, px(BOX_DROP), box.col, px(box.x + BOX_WIDTH), rowIdx + 1, px(BOX_DROP)].join(', '),
+                        CHECKED: on ? '<x:Checked>1</x:Checked>' : ''
+                    };
+                    controls += fillTokens(tpl.control, values);
+                    anchors += fillTokens(tpl.anchor, values);
+                    shapes += fillTokens(tpl.shape, values);
+                });
+            }
+
+            return {
+                lastRow, checked,
+                sheetXml: fillTokens(tpl.sheet, {
+                    TABSEL: n === 1 ? ' tabSelected="1"' : '', LAST: lastRow, ROWS: rows, CONTROLS: controls,
+                    MERGES: `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`,
+                    BREAKS: breaks ? `<rowBreaks count="${pages - 1}" manualBreakCount="${pages - 1}">${breaks}</rowBreaks>` : ''
+                }),
+                drawingXml: fillTokens(tpl.drawing, { ANCHORS: anchors }),
+                vml: fillTokens(tpl.vml, { N: n, SHAPES: shapes })
+            };
+        }
+
+        async function buildReturnWorkbookBlob(groupedData, form) {
+            const src = await JSZip.loadAsync(RETURN_TEMPLATE_B64, { base64: true });
+            const read = name => src.file(name).async('string');
+            const [sheet, head, control, drawing, anchor, vml, shape, styles, theme] = await Promise.all(
+                ['sheet.xml', 'head.xml', 'control.xml', 'drawing.xml', 'anchor.xml', 'vml.vml', 'shape.vml', 'styles.xml', 'theme.xml'].map(read));
+            const tpl = { sheet, head, control, drawing, anchor, vml, shape };
+
+            const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+            const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+            const PKG = 'http://schemas.openxmlformats.org/package/2006';
+            const CT = 'application/vnd.openxmlformats-officedocument.';
+            const zip = new JSZip();
+            const addPart = (path, text) => zip.file(path, text, { createFolders: false });
+            let overrides = '', sheetTags = '', wbRels = '', names = '', ctrlNo = 0;
+            const doKeys = Object.keys(groupedData);
+
+            doKeys.forEach((doNum, i) => {
+                const n = i + 1;
+                const sheetName = String(doNum).replace(/[\\/?*\[\]:']/g, '').substring(0, 31) || `DO_${n}`;
+                const built = buildReturnSheet(tpl, n, groupedData[doNum], form);
+
+                addPart(`xl/worksheets/sheet${n}.xml`, built.sheetXml);
+                addPart(`xl/drawings/drawing${n}.xml`, built.drawingXml);
+                addPart(`xl/drawings/vmlDrawing${n}.vml`, built.vml);
+
+                let rels = `<Relationship Id="rId2" Type="${REL}/drawing" Target="../drawings/drawing${n}.xml"/>`
+                    + `<Relationship Id="rId3" Type="${REL}/vmlDrawing" Target="../drawings/vmlDrawing${n}.vml"/>`;
+                built.checked.forEach((on, k) => {
+                    ctrlNo++;
+                    addPart(`xl/ctrlProps/ctrlProp${ctrlNo}.xml`, `${HEAD}<formControlPr xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" objectType="CheckBox"${on ? ' checked="Checked"' : ''} lockText="1" noThreeD="1"/>`);
+                    rels += `<Relationship Id="rId${k + 4}" Type="${REL}/ctrlProp" Target="../ctrlProps/ctrlProp${ctrlNo}.xml"/>`;
+                    overrides += `<Override PartName="/xl/ctrlProps/ctrlProp${ctrlNo}.xml" ContentType="application/vnd.ms-excel.controlproperties+xml"/>`;
+                });
+                addPart(`xl/worksheets/_rels/sheet${n}.xml.rels`, `${HEAD}<Relationships xmlns="${PKG}/relationships">${rels}</Relationships>`);
+
+                overrides += `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="${CT}spreadsheetml.worksheet+xml"/>`
+                    + `<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="${CT}drawing+xml"/>`;
+                sheetTags += `<sheet name="${xmlText(sheetName)}" sheetId="${n}" r:id="rId${n}"/>`;
+                wbRels += `<Relationship Id="rId${n}" Type="${REL}/worksheet" Target="worksheets/sheet${n}.xml"/>`;
+                names += `<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${xmlText(sheetName)}'!$A$1:$F$${built.lastRow}</definedName>`;
+            });
+
+            const last = doKeys.length;
+            addPart('xl/styles.xml', styles);
+            addPart('xl/theme/theme1.xml', theme);
+            addPart('xl/workbook.xml', `${HEAD}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><workbookPr defaultThemeVersion="166925"/><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="30720" windowHeight="12972"/></bookViews><sheets>${sheetTags}</sheets><definedNames>${names}</definedNames><calcPr calcId="191029"/></workbook>`);
+            addPart('xl/_rels/workbook.xml.rels', `${HEAD}<Relationships xmlns="${PKG}/relationships">${wbRels}<Relationship Id="rId${last + 1}" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rId${last + 2}" Type="${REL}/theme" Target="theme/theme1.xml"/></Relationships>`);
+            addPart('_rels/.rels', `${HEAD}<Relationships xmlns="${PKG}/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="${PKG}/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="${REL}/extended-properties" Target="docProps/app.xml"/></Relationships>`);
+            addPart('docProps/app.xml', `${HEAD}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Excel</Application><AppVersion>16.0300</AppVersion></Properties>`);
+            addPart('docProps/core.xml', `${HEAD}<cp:coreProperties xmlns:cp="${PKG}/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>STO Manager</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>`);
+            addPart('[Content_Types].xml', `${HEAD}<Types xmlns="${PKG}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="vml" ContentType="${CT}vmlDrawing"/><Override PartName="/xl/workbook.xml" ContentType="${CT}spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="${CT}theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="${CT}extended-properties+xml"/>${overrides}</Types>`);
+
+            return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: `${CT}spreadsheetml.sheet` });
+        }
+
+        async function generateReturnExcelWorkbook(groupedData, fileName) {
+            try {
+                const blob = await buildReturnWorkbookBlob(groupedData, {
+                    shopSection: document.getElementById('form-shop-section').value.trim() || 'TE6/TP',
+                    requestedBy: document.getElementById('form-requested-by').value.trim(),
+                    returnType: document.getElementById('form-return-type').value || 'RETURN',
+                    shift: document.getElementById('form-shift').value || 'C',
+                    returnDate: document.getElementById('form-return-date').value.trim()
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (err) {
+                console.error("Return form export error:", err);
+                alert("เกิดข้อผิดพลาดในการสร้างไฟล์ Excel: " + err.message);
+            }
         }
 
         function closeModal() {
             document.getElementById('detail-modal').classList.add('hidden');
+            currentModalDO = null;
         }
 
         function populateSiteDropdown(summary) {
